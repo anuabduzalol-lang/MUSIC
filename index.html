@@ -4,6 +4,71 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Lyrics Studio — Омӯзиши забон бо суруд</title>
+    <style>
+      /* Нишонаи Netlify (app.netlify.com) пурра пинҳон мешавад */
+      [data-netlify-badge],
+      #netlify-badge,
+      .netlify-badge,
+      iframe[src*="app.netlify.com"],
+      iframe[src*="netlify.com"],
+      a[href*="netlify.com"],
+      a[href*="app.netlify.com"] {
+        display: none !important;
+        visibility: hidden !important;
+        opacity: 0 !important;
+        width: 0 !important;
+        height: 0 !important;
+        pointer-events: none !important;
+      }
+    </style>
+    <script>
+      // Ҳар элементе, ки Netlify ҳамчун нишона (badge) ворид кунад, худкор дучарма мекунад
+      (function () {
+        var SELECTORS =
+          'iframe[src*="app.netlify.com"], iframe[src*="netlify.com"], a[href*="netlify.com"], a[href*="app.netlify.com"], [data-netlify-badge], #netlify-badge, .netlify-badge, script[src*="app.netlify.com"]';
+
+        function sweep(root) {
+          try {
+            (root || document).querySelectorAll(SELECTORS).forEach(function (el) {
+              el.remove();
+            });
+          } catch (e) {
+            /* ignore */
+          }
+        }
+
+        function looksLikeBadge(node) {
+          if (!node || node.nodeType !== 1) return false;
+          var src = (node.getAttribute && (node.getAttribute('src') || node.getAttribute('href'))) || '';
+          var id = (node.id || '').toString();
+          var cls = (node.getAttribute && node.getAttribute('class')) || '';
+          return (
+            src.indexOf('app.netlify.com') !== -1 ||
+            src.indexOf('netlify.com') !== -1 ||
+            id.indexOf('netlify') !== -1 ||
+            cls.indexOf('netlify') !== -1
+          );
+        }
+
+        sweep(document);
+
+        var observer = new MutationObserver(function (mutations) {
+          for (var i = 0; i < mutations.length; i++) {
+            var added = mutations[i].addedNodes;
+            for (var j = 0; j < added.length; j++) {
+              var node = added[j];
+              if (looksLikeBadge(node)) {
+                node.remove();
+              } else if (node && node.nodeType === 1 && node.querySelectorAll) {
+                sweep(node);
+              }
+            }
+          }
+        });
+
+        observer.observe(document.documentElement, { childList: true, subtree: true });
+      })();
+    </script>
   </head>
   <body>
     <div id="root"></div>

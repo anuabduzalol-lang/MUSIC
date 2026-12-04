@@ -19,43 +19,33 @@
 ## ✨ Имкониятҳо
 
 - 🔍 Ҷустуҷӯи сурудҳо ва иҷрокунандагон
+- ⬆️ **Боркунии мусиқӣ аз файли худ** — мусиқӣ ҳеҷ гоҳ худкор зеркашӣ намешавад; корбар файли аудиоии худро (MP3/M4A/WAV) аз телефон ё компютербор мекунад
+- 🔒 **Пахш танҳо пас аз боркунӣ** — то файли мусиқӣ бор нашавад, тугмаи «Пахш» ғайрифаъол аст
 - 🎧 Пахши суруд бо матни ҳамоҳангшуда (LRC)
 - 🌍 Тарҷумаи автоматии сатрҳо ба забони тоҷикӣ (Groq / OpenRouter / Gemini)
 - 🔤 Талаффузи кириллии сатрҳои хоригӣ (масалан, "I love you" → "Ай лав ю")
 - 💾 Кэши натиҷаҳо (localStorage + сервер)
 - 🌙 Режими шабона / рӯзона
-- ⬆️ Боркадани файли LRC-и шахсӣ
+- 🚫 Бе нишонаи Netlify — нишонаи «app.netlify.com» аз сайт пурра хориҷ карда шудааст
 
 ## 🛠 Технологияҳо
 
 - **Frontend:** React 18 + TypeScript + Vite + Tailwind CSS + lucide-react
-- **Backend:** Serverless Functions (Netlify ва Vercel ҳам дастгирӣ мешаванд)
-  - `translate` — тарҷума тавассути Groq API
-  - `yt-search` — ҷустуҷӯи видео аз YouTube
-  - `lyrics-cache` — кэши матни тарҷумашуда дар сервер
+- **Backend:** Netlify Serverless Functions (`netlify/functions/`, v2)
+  - `netlify/functions/translate.ts` — тарҷума тавассути Groq API
+  - `netlify/functions/lyrics-cache.ts` — кэши матни тарҷумашуда дар сервер
+  - `netlify/functions/yt-search.ts` — (эндебоз) ҷустуҷӯи видео аз YouTube
 - **Манбаи матн:** [lrclib.net](https://lrclib.net)
 
-## 🚀 Гузоштан ба хостинги ройгон
+## 🚀 Гузоштан ба хостинги ройгон (Netlify)
 
-### Netlify (тавсия мешавад)
-
-1. Дар [app.netlify.com](https://app.netlify.com) тугмаи **Sign up with GitHub**-ро пахш кунед
-2. **Add new site → Import an existing project → Deploy with GitHub** → репозиторияи `MUSIC`-ро интихоб кунед
-3. Аввал **Deploy**-ро пахш кунед
-4. Баъд: **Site configuration → Environment variables → Add a variable**:
-   - Key: `GROQ_API_KEY`
-   - Value: калиди худ (ройгон аз [console.groq.com](https://console.groq.com))
-5. **Deploys → Trigger deploy → Clear cache and deploy site**
-
-### Vercel (алтернативӣ)
-
-1. Дар [vercel.com](https://vercel.com) бо ҳисоби GitHub ворид шавед
-2. **Add New → Project** → ин репозиторияро интихоб кунед
-3. Дар бахши **Environment Variables** илова кунед:
-   - `GROQ_API_KEY` = калиди худ
+1. Дар [app.netlify.com](https://app.netlify.com) бо ҳисоби GitHub ворид шавед
+2. **Add new site → Import an existing project** → ин репозиторияро интихоб кунед
+3. Дар бахши **Site configuration → Environment variables** илова кунед:
+   - `GROQ_API_KEY` = калиди худ (ройгон аз [console.groq.com](https://console.groq.com))
 4. Тугмаи **Deploy**-ро пахш кунед — ҳамин!
 
-**Муҳим:** агар `GROQ_API_KEY` танзим нашуда бошад, ҳар истифодабаранда метавонад калиди худро дар танзимоти app ворид кунад.
+**Муҳим:** агар `GROQ_API_KEY` танзим нашуда бошад, ҳар истифодабаранда метавонад калиди худро дар танзимоти app ворид кунед.
 
 ## 💻 Иҷрои маҳаллӣ
 
@@ -68,19 +58,19 @@ npm run dev
 ## 📁 Сохтори лоиҳа
 
 ```
-├── api/                  # Serverless functions (формат Vercel)
-├── netlify/
-│   └── functions/        # Serverless functions (формат Netlify)
-│       ├── translate.ts
-│       ├── yt-search.ts
-│       └── lyrics-cache.ts
-├── netlify.toml          # Конфиги Netlify (build + redirects)
+├── netlify/functions/    # Serverless functions (Netlify v2)
+│   ├── translate.ts      # Тарҷума (Groq API)
+│   ├── yt-search.ts      # Ҷустуҷӯи YouTube
+│   └── lyrics-cache.ts   # Кэши серверӣ
+├── api/                  # Версияи Vercel (эндебоз)
 ├── src/
 │   ├── main.tsx          # Нуқтаи дастравии React
-│   └── App.tsx           # Wrapper (re-export аз файли асосӣ)
-├── lyrics_studio_tajik_lyric_learning_app.tsx   # Коди асосии барнома
-├── index.html
+│   └── App.tsx           # Барномаи асосӣ
+├── index.html            # Танзимоти бартарафкунии нишонаи Netlify
+├── netlify.toml
 ├── package.json
+├── tailwind.config.js
+├── postcss.config.js
 ├── vite.config.ts
 └── tsconfig.json
 ```
