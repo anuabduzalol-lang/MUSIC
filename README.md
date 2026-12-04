@@ -29,18 +29,30 @@
 ## 🛠 Технологияҳо
 
 - **Frontend:** React 18 + TypeScript + Vite + Tailwind CSS + lucide-react
-- **Backend:** Vercel Serverless Functions (`api/`)
-  - `api/translate.ts` — тарҷума тавассути Groq API
-  - `api/yt-search.ts` — ҷустуҷӯи видео аз YouTube
-  - `api/lyrics-cache.ts` — кэши матни тарҷумашуда дар сервер
+- **Backend:** Serverless Functions (Netlify ва Vercel ҳам дастгирӣ мешаванд)
+  - `translate` — тарҷума тавассути Groq API
+  - `yt-search` — ҷустуҷӯи видео аз YouTube
+  - `lyrics-cache` — кэши матни тарҷумашуда дар сервер
 - **Манбаи матн:** [lrclib.net](https://lrclib.net)
 
-## 🚀 Гузоштан ба хостинги ройгон (Vercel)
+## 🚀 Гузоштан ба хостинги ройгон
+
+### Netlify (тавсия мешавад)
+
+1. Дар [app.netlify.com](https://app.netlify.com) тугмаи **Sign up with GitHub**-ро пахш кунед
+2. **Add new site → Import an existing project → Deploy with GitHub** → репозиторияи `MUSIC`-ро интихоб кунед
+3. Аввал **Deploy**-ро пахш кунед
+4. Баъд: **Site configuration → Environment variables → Add a variable**:
+   - Key: `GROQ_API_KEY`
+   - Value: калиди худ (ройгон аз [console.groq.com](https://console.groq.com))
+5. **Deploys → Trigger deploy → Clear cache and deploy site**
+
+### Vercel (алтернативӣ)
 
 1. Дар [vercel.com](https://vercel.com) бо ҳисоби GitHub ворид шавед
 2. **Add New → Project** → ин репозиторияро интихоб кунед
 3. Дар бахши **Environment Variables** илова кунед:
-   - `GROQ_API_KEY` = калиди худ (ройгон аз [console.groq.com](https://console.groq.com))
+   - `GROQ_API_KEY` = калиди худ
 4. Тугмаи **Deploy**-ро пахш кунед — ҳамин!
 
 **Муҳим:** агар `GROQ_API_KEY` танзим нашуда бошад, ҳар истифодабаранда метавонад калиди худро дар танзимоти app ворид кунад.
@@ -56,10 +68,13 @@ npm run dev
 ## 📁 Сохтори лоиҳа
 
 ```
-├── api/                  # Serverless functions (Vercel)
-│   ├── translate.ts      # Тарҷума (Groq API)
-│   ├── yt-search.ts      # Ҷустуҷӯи YouTube
-│   └── lyrics-cache.ts   # Кэши серверӣ
+├── api/                  # Serverless functions (формат Vercel)
+├── netlify/
+│   └── functions/        # Serverless functions (формат Netlify)
+│       ├── translate.ts
+│       ├── yt-search.ts
+│       └── lyrics-cache.ts
+├── netlify.toml          # Конфиги Netlify (build + redirects)
 ├── src/
 │   ├── main.tsx          # Нуқтаи дастравии React
 │   └── App.tsx           # Wrapper (re-export аз файли асосӣ)
