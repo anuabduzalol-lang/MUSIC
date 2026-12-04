@@ -370,13 +370,18 @@ function formatTime(seconds) {
   return `${mins}:${secs.toString().padStart(2, '0')}`;
 }
 
-// Split text into words and compute proportional activation thresholds [0..1]
+// Split text into words and compute proportional activation windows [0..1].
+// Longer words take longer to sing; punctuation adds a short breath after the word.
 function computeWordTimings(text) {
   if (!text) return [];
   const words = text.trim().split(/\s+/).filter(Boolean);
   if (words.length === 0) return [];
-  const weights = words.map((w) => Math.max(w.length, 2));
-  const totalWeight = weights.reduce((a, b) => a + b, 0);
+  const weights = words.map((w) => {
+    const letters = w.replace(/[^\p{L}\p{N}]/gu, '').length;
+    const pause = /[,;:.!?…—–]$/.test(w) ? 1.5 : 0;
+    return Math.max(letters, 2) + pause;
+  });
+  const totalWeight = weights.reduce((x, y) => x + y, 0);
   let acc = 0;
   return words.map((word, idx) => {
     const startRatio = acc / totalWeight;
@@ -385,6 +390,8 @@ function computeWordTimings(text) {
     return { word, startRatio, endRatio };
   });
 }
+
+const RTL_CHARS = /[\u0590-\u08FF\uFB1D-\uFDFF\uFE70-\uFEFF]/;
 
 // Extract 2 dominant colors from cover artwork via tiny canvas sampler
 function extractCoverColors(imageUrl, callback) {
@@ -452,46 +459,61 @@ const WordRevealText = React.memo(function WordRevealText({
   inactiveClassName,
 }) {
   const wordTokens = useMemo(() => computeWordTimings(text), [text]);
+  const isRtl = useMemo(() => RTL_CHARS.test(text || ''), [text]);
 
   if (!text) return null;
 
   // Non-active lines render as clean static text for peak 60fps performance
   if (!isActive) {
     return (
-      <p className={`${className} ${inactiveClassName}`}>
+      <p className={`${className} ${inactiveClassName}`} dir="auto">
         {text}
       </p>
     );
   }
 
-  return (
-    <p className={className} aria-label={text}>
-      {wordTokens.map((token, idx) => {
-        // Reveal slightly ahead of endRatio so the final word completes smoothly before next line
-        const threshold = token.startRatio * 0.88;
-        const revealed = isPast || lineProgress >= threshold;
+  // The line finishes filling slightly before the next one starts
+  const p = isPast ? 1 : Math.min(1, lineProgress / 0.94);
 
-        const style = reducedMotion
-          ? {
-              opacity: revealed ? 1 : 0.22,
-              transition: 'opacity 250ms ease-out',
-            }
-          : {
-              opacity: revealed ? 1 : 0.16,
-              transform: revealed ? 'translate3d(0, 0px, 0)' : 'translate3d(0, 14px, 0)',
-              filter: revealed ? 'blur(0px)' : 'blur(4px)',
-              transition:
-                'transform 350ms cubic-bezier(0.22, 1, 0.36, 1), opacity 350ms cubic-bezier(0.22, 1, 0.36, 1), filter 350ms cubic-bezier(0.22, 1, 0.36, 1)',
-            };
+  return (
+    <p className={className} aria-label={text} dir="auto">
+      {wordTokens.map((token, idx) => {
+        const span = Math.max(token.endRatio - token.startRatio, 0.0001);
+        // 0 = not sung yet, 1 = fully sung; moves continuously with the music
+        const wp = Math.min(1, Math.max(0, (p - token.startRatio) / span));
+
+        let style;
+        if (reducedMotion) {
+          style = {
+            opacity: wp > 0 ? 1 : 0.4,
+            transition: 'opacity 200ms ease-out',
+          };
+        } else {
+          // Soft-edged fill that sweeps through the word (karaoke style)
+          const SOFT = 22;
+          const edge = wp * (100 + SOFT) - SOFT;
+          const mask = `linear-gradient(${isRtl ? 270 : 90}deg, #000 ${edge.toFixed(
+            1
+          )}%, rgba(0,0,0,0.34) ${(edge + SOFT).toFixed(1)}%)`;
+          // Gentle lift while the word is being sung, settles when done
+          const eased = 1 - (1 - wp) * (1 - wp);
+          style = {
+            WebkitMaskImage: mask,
+            maskImage: mask,
+            transform: `translate3d(0, ${((1 - eased) * 2).toFixed(2)}px, 0)`,
+          };
+        }
 
         return (
-          <span
-            key={idx}
-            style={style}
-            className="inline-block mr-[0.28em] last:mr-0 will-change-[transform,opacity]"
-          >
-            {token.word}
-          </span>
+          <React.Fragment key={idx}>
+            <span
+              style={style}
+              className="inline-block py-[0.12em] -my-[0.12em] will-change-transform"
+            >
+              {token.word}
+            </span>
+            {idx < wordTokens.length - 1 ? ' ' : null}
+          </React.Fragment>
         );
       })}
     </p>
@@ -539,8 +561,8 @@ const LyricLineItem = React.memo(
         return {
           opacity: 0.35,
           transform: reducedMotion
-            ? 'scale(0.94)'
-            : 'translate3d(0, -6px, 0) scale(0.92)',
+            ? 'scale(0.84)'
+            : 'translate3d(0, -4px, 0) scale(0.84)',
           filter: `blur(${blurPx}px)`,
         };
       }
@@ -548,8 +570,8 @@ const LyricLineItem = React.memo(
       return {
         opacity: distance <= 2 ? 0.28 : 0.14,
         transform: reducedMotion
-          ? 'scale(0.94)'
-          : 'translate3d(0, 14px, 0) scale(0.92)',
+          ? 'scale(0.84)'
+          : 'translate3d(0, 6px, 0) scale(0.84)',
         filter: `blur(${blurPx}px)`,
       };
     }, [isActive, isPast, isFuture, distance, reducedMotion]);
@@ -585,11 +607,7 @@ const LyricLineItem = React.memo(
           isPast={isPast}
           lineProgress={lineProgress}
           reducedMotion={reducedMotion}
-          className={`tracking-tight leading-[1.16] transition-all duration-300 ${
-            isActive
-              ? 'text-[30px] sm:text-[38px] md:text-[42px] font-extrabold'
-              : 'text-[22px] sm:text-[26px] font-bold'
-          } ${
+          className={`tracking-tight leading-[1.16] text-[28px] sm:text-[34px] md:text-[38px] font-extrabold transition-colors duration-300 ${
             origEmph
               ? darkMode
                 ? 'text-white drop-shadow-[0_2px_18px_rgba(255,255,255,0.18)]'
@@ -618,11 +636,7 @@ const LyricLineItem = React.memo(
                   isPast={isPast}
                   lineProgress={lineProgress}
                   reducedMotion={reducedMotion}
-                  className={`leading-snug transition-all duration-300 ${
-                    isActive
-                      ? 'text-[20px] sm:text-[23px] font-bold'
-                      : 'text-[16px] sm:text-[18px] font-medium'
-                  } ${
+                  className={`leading-snug text-[19px] sm:text-[22px] font-bold transition-colors duration-300 ${
                     pronEmph
                       ? darkMode
                         ? 'text-sky-300 drop-shadow-[0_2px_12px_rgba(125,211,252,0.25)]'
@@ -654,11 +668,7 @@ const LyricLineItem = React.memo(
                 isPast={isPast}
                 lineProgress={lineProgress}
                 reducedMotion={reducedMotion}
-                className={`leading-snug transition-all duration-300 ${
-                  isActive
-                    ? 'text-[18px] sm:text-[21px] font-semibold'
-                    : 'text-[15px] sm:text-[17px] font-normal'
-                } ${
+                className={`leading-snug text-[17px] sm:text-[20px] font-semibold transition-colors duration-300 ${
                   transEmph
                     ? darkMode
                       ? 'text-amber-300 drop-shadow-[0_2px_12px_rgba(252,211,77,0.22)]'
@@ -1657,7 +1667,11 @@ export default function App() {
   const activeLineProgress = useMemo(() => {
     if (activeLineIndex < 0 || !lyrics[activeLineIndex]) return 0;
     const line = lyrics[activeLineIndex];
-    const lineDur = Math.max(line.endTime - line.time, 0.35);
+    // Cap the fill time by a natural singing pace, so a long instrumental
+    // gap after the line does not make the words crawl.
+    const wordCount = String(line.original || '').trim().split(/\s+/).filter(Boolean).length;
+    const singDur = Math.max(1.4, wordCount * 0.6 + 0.8);
+    const lineDur = Math.max(Math.min(line.endTime - line.time, singDur), 0.35);
     return Math.min(1, Math.max(0, (currentTime - line.time) / lineDur));
   }, [activeLineIndex, lyrics, currentTime]);
 
