@@ -867,7 +867,7 @@ export default function App() {
   const [ytVideoId, setYtVideoId] = useState('');
   const [ytReady, setYtReady] = useState(false);
   const [audioSrc, setAudioSrc] = useState('');
-  const [audioStatus, setAudioStatus] = useState('idle'); // 'idle' | 'downloading' | 'ready' | 'error'
+  const [audioStatus, setAudioStatus] = useState('idle'); // 'idle' (файл бор нашудааст) | 'ready' (файли корбар бор шуд)
   const [audioStatusText, setAudioStatusText] = useState('');
   const [customAudioName, setCustomAudioName] = useState('');
   const [isPlaying, setIsPlaying] = useState(false);
@@ -1083,7 +1083,8 @@ export default function App() {
     }
   };
 
-  // Load lyrics from LRCLIB (or cache) and auto-download full audio (with local cache)
+  // Load lyrics from LRCLIB (or cache). Music is NEVER auto-downloaded/fetched —
+  // the user uploads their own audio file, and only after that playback is unlocked.
   const loadSongAndLyrics = useCallback(async (song) => {
     const jobId = ++activeJobIdRef.current;
 
@@ -1130,13 +1131,13 @@ export default function App() {
         // ignore
       }
     }
-    shouldAutoPlayRef.current = true;
+    shouldAutoPlayRef.current = false; // Мусиқӣ худкор пахш намешавад — то файли корбар бор нашавад
     setSelectedSong(song);
     setView('song');
     setYtVideoId('');
     setAudioSrc('');
-    setAudioStatus('downloading');
-    setAudioStatusText('Мусиқӣ ҷустуҷӯ шуда истодааст...');
+    setAudioStatus('idle');
+    setAudioStatusText('Мусиқиро аз файли худ бор кунед — то бор нашавад, пахш фаъол нест');
     setCustomAudioName('');
     setIsPlaying(false);
     setCurrentTime(0);
@@ -1150,53 +1151,10 @@ export default function App() {
     setAutoScroll(true);
     window.scrollTo({ top: 0, behavior: 'auto' });
 
-    // 1. Resolve full song via YouTube IFrame (cached in user's own browser localStorage), fallback to previewUrl
-    (async () => {
-      const ytCacheKey = `lyrics_studio_yt_v1_${song.id}`;
-      try {
-        const cachedVid = localStorage.getItem(ytCacheKey);
-        if (cachedVid) {
-          if (jobId !== activeJobIdRef.current) return;
-          setYtVideoId(cachedVid);
-          setAudioStatus('ready');
-          setAudioStatusText('Аз хотираи браузер');
-          return;
-        }
-      } catch {
-        // ignore
-      }
+    // NOTE: Мусиқӣ аз интернет худкор зеркашӣ/боргирӣ намешавад (YouTube ё preview истифода намешавад).
+    // Корбар файли мусиқии худро тавассути тугмаи боркунӣ илова мекунад — ва танҳо пас аз он пахш фаъол мешавад.
 
-      try {
-        const ytQuery = `${song.artist} - ${song.title} official audio`;
-        const ytRes = await fetch(`/api/yt-search?q=${encodeURIComponent(ytQuery)}`);
-        if (jobId !== activeJobIdRef.current) return;
-
-        if (ytRes.ok) {
-          const ytData = await ytRes.json();
-          if (ytData.videoId) {
-            try {
-              localStorage.setItem(ytCacheKey, ytData.videoId);
-            } catch {
-              // ignore
-            }
-            setYtVideoId(ytData.videoId);
-            setAudioStatus('ready');
-            setAudioStatusText('');
-            return;
-          }
-        }
-        throw new Error('YT_NOT_FOUND');
-      } catch {
-        if (jobId !== activeJobIdRef.current) return;
-        setAudioStatus('error');
-        setAudioStatusText('Пешнамоиши 30с');
-        if (song.previewUrl) {
-          setAudioSrc(song.previewUrl);
-        }
-      }
-    })();
-
-    // 2. Check full lyrics + translation cache first (localStorage + disk)
+    // Check full lyrics + translation cache first (localStorage + disk)
     const fullCacheKey = `${FULL_CACHE_PREFIX}${song.id}`;
     try {
       let fullCached = null;
@@ -1585,7 +1543,7 @@ export default function App() {
     [audioSrc, ytVideoId, ytReady]
   );
 
-  // Upload user's local audio file to sync with full lyrics
+  // Upload user's local audio file — the ONLY music source. Playback unlocks after upload.
   const handleAudioUpload = (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
@@ -1604,6 +1562,8 @@ export default function App() {
     objectUrlRef.current = url;
     setAudioSrc(url);
     setCustomAudioName(file.name);
+    setAudioStatus('ready');
+    setAudioStatusText('Файли шумо тайёр аст — акнун метавонед пахш кунед');
     setCurrentTime(0);
     setActiveLineIndex(-1);
     setIsPlaying(false);
@@ -2110,11 +2070,6 @@ export default function App() {
                         <Play className="w-5 h-5 fill-slate-950 ml-0.5" />
                       </div>
                     </div>
-                    {song.previewUrl && (
-                      <span className="absolute bottom-2 right-2 text-[10px] font-bold px-2 py-0.5 rounded-full bg-black/65 text-white backdrop-blur-md">
-                        30с
-                      </span>
-                    )}
                   </div>
 
                   <h3 className="font-bold text-sm sm:text-base truncate px-1">
@@ -2153,13 +2108,13 @@ export default function App() {
               >
                 {selectedSong.artist}
               </p>
-              {!customAudioName && selectedSong.previewUrl && lyrics.length > 0 && (
+              {!customAudioName && lyrics.length > 0 && (
                 <p
                   className={`text-xs mt-3 ${
                     darkMode ? 'text-white/50' : 'text-slate-600'
                   }`}
                 >
-                  Пешнамоиши 30-сониягӣ фаъол аст. Барои ҳамоҳангсозии пурраи суруд, файли аудиои худро бор кунед.
+                  Мусиқӣ бор нашудааст: файли аудиоии худро бор кунед — пас аз он пахш фаъол мешавад ва суруд бо матн ҳамоҳанг мегардад.
                 </p>
               )}
             </div>
@@ -2303,6 +2258,39 @@ export default function App() {
                 }}
                 className="pointer-events-auto w-full rounded-[28px] sm:rounded-[32px] border px-3.5 py-3 sm:px-5 sm:py-3.5 transition-all duration-300"
               >
+                {/* Upload banner: music is NEVER auto-downloaded — play unlocks only after the user's own file is uploaded */}
+                {audioStatus !== 'ready' && (
+                  <label
+                    className="liquid-press cursor-pointer -mx-1 mb-2.5 rounded-2xl border border-amber-400/40 bg-amber-400/10 px-3.5 py-3 flex items-center gap-3 hover:bg-amber-400/15 transition-colors"
+                    title="Мусиқиро аз файли худ (телефон ё компютер) бор кунед"
+                  >
+                    <span className="w-9 h-9 rounded-full bg-amber-400/20 text-amber-400 flex items-center justify-center shrink-0">
+                      <Upload className="w-5 h-5" />
+                    </span>
+                    <span className="min-w-0 flex-1 text-left">
+                      <span className="block text-xs font-bold text-amber-400">
+                        Мусиқӣ ҳанӯз бор нашудааст
+                      </span>
+                      <span
+                        className={`block text-[11px] leading-snug mt-0.5 ${
+                          darkMode ? 'text-white/60' : 'text-slate-600'
+                        }`}
+                      >
+                        Мусиқӣ худкор боргирӣ намешавад. Файли худро (MP3/M4A/WAV) интихоб кунед — пас аз боркунӣ тугмаи «Пахш» фаъол мешавад.
+                      </span>
+                    </span>
+                    <span className="shrink-0 text-[11px] font-bold px-3 py-1.5 rounded-full bg-amber-400 text-slate-950">
+                      Файлро интихоб кунед
+                    </span>
+                    <input
+                      type="file"
+                      accept="audio/*"
+                      onChange={handleAudioUpload}
+                      className="hidden"
+                    />
+                  </label>
+                )}
+
                 {/* Thin Progress Bar with Glowing Thumb */}
                 <div className="flex items-center gap-2.5 mb-2.5">
                   <span
@@ -2410,11 +2398,11 @@ export default function App() {
                           darkMode ? 'text-white/60' : 'text-slate-600'
                         }`}
                       >
-                        {audioStatus === 'downloading' ? (
+                        {audioStatus !== 'ready' ? (
                           <>
-                            <Loader2 className="w-3 h-3 animate-spin text-emerald-400 shrink-0" />
-                            <span className="text-emerald-400 font-medium">
-                              {audioStatusText || 'Мусиқӣ боргирӣ шуда истодааст...'}
+                            <Upload className="w-3 h-3 text-amber-400 shrink-0" />
+                            <span className="text-amber-400 font-medium">
+                              {audioStatusText || 'Мусиқиро аз файли худ бор кунед'}
                             </span>
                           </>
                         ) : (
